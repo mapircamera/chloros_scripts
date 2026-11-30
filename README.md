@@ -51,14 +51,52 @@ python -m pip install -r requirements.txt
 
 ### Cameras / Arena SDK
 
-`capture_lattice.py` talks to the cameras through the **Arena SDK** and its
-`arena_api` Python wrapper. `arena_api` is **not** installable from PyPI on its
-own — install the native Arena SDK for your platform first (Windows, and Linux
-x86-64 / arm64 including Jetson and Raspberry Pi builds), then its Python
-package. Put the host NIC on the cameras' subnet and enable jumbo frames if your
-switch supports them. `record_daq.py` does **not** need the Arena SDK.
+`capture_lattice.py` talks to the cameras through LUCID Vision Labs' **Arena
+SDK** and its `arena_api` Python wrapper. Neither is part of this repo or of
+`requirements.txt`, and `arena_api` is **not** installable from PyPI on its
+own. Only the camera script needs them: `record_daq.py`, `daq_stream.py` and
+`daq_cal.py` do **not**.
+
+1. Download the native Arena SDK for your platform from LUCID's
+   [downloads hub](https://thinklucid.com/downloads-hub/) (free account) and
+   install it as its README says. On Linux that means unpacking the tarball and
+   running its `Arena_SDK_*.conf` script so the libraries are on the loader
+   path.
+2. Download **Arena SDK for Python** from the same page and
+   `python -m pip install` its `arena_api-*.whl` into the Python you run the
+   scripts with.
+3. Check it: `python -c "from arena_api.system import system; print(system.device_infos)"`
+   lists every camera it can see.
+
+The SDK versions MAPIR tests the cameras against:
+
+| Platform | Arena SDK |
+|---|---|
+| Linux arm64 (Jetson Orin, JetPack 6) | 0.1.142 (`ArenaSDK_v_0.1.142_Linux_ARM64`) |
+| Linux x86-64 | 1.0.10 (`ArenaSDK_v_1.0.10.11_Linux_x64`) |
+| Windows | 1.0.85.12 |
+
+Newer releases usually work; if something behaves oddly, match these first.
+
 The Arena SDK writes a small `persist.json` into the directory you run from;
 it is harmless (and ignored by this repo's `.gitignore`).
+
+### Cameras / network setup
+
+LATTICE cameras ship with no fixed IP address. They use standard GigE Vision
+addressing: if a DHCP server answers they take an address from it, and if not
+(a direct cable, a PoE injector or a switch with no DHCP server) each camera
+gives itself a **link-local address in 169.254.0.0/16**. The last two
+octets differ per camera, so put the host interface on the whole /16 rather
+than aiming at one address, for example:
+
+- Address `169.254.100.2`, netmask `255.255.0.0` (/16), no gateway
+- MTU 9000 (jumbo frames) if your NIC and switch support it; otherwise leave
+  1500 and the cameras negotiate down to it
+
+Then every camera on that link shows up. To give a camera a fixed address
+instead, use ArenaView or `system.force_ip()` / the persistent-IP settings in
+`arena_api` once you can see it.
 
 ## Hardware requirements
 
